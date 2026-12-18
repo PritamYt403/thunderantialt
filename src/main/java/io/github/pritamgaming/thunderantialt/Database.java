@@ -113,11 +113,11 @@ final class Database {
         UUID ownerId = account.ownerId();
         if (account.uuid().equals(ownerId)) throw new SQLException("Cannot unlink main account");
         long now = System.currentTimeMillis();
-        try (PreparedStatement p = connection.prepareStatement("UPDATE accounts SET owner_uuid=? WHERE uuid=?")) {
-            p.setString(1, account.uuid().toString()); p.setString(2, account.uuid().toString()); p.executeUpdate();
-        }
         try (PreparedStatement p = connection.prepareStatement("INSERT OR IGNORE INTO owners(owner_uuid,main_name,account_limit,first_seen) VALUES(?,?,?,?)")) {
             p.setString(1, account.uuid().toString()); p.setString(2, account.name()); p.setInt(3, plugin.getConfig().getInt("default-account-limit", 1)); p.setLong(4, account.firstSeen()); p.executeUpdate();
+        }
+        try (PreparedStatement p = connection.prepareStatement("UPDATE accounts SET owner_uuid=? WHERE uuid=?")) {
+            p.setString(1, account.uuid().toString()); p.setString(2, account.uuid().toString()); p.executeUpdate();
         }
         if (accountCount(ownerId) == 0) try (PreparedStatement p = connection.prepareStatement("DELETE FROM owners WHERE owner_uuid=?")) {
             p.setString(1, ownerId.toString()); p.executeUpdate();
