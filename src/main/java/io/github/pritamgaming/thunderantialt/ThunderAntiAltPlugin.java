@@ -94,8 +94,7 @@ public final class ThunderAntiAltPlugin extends JavaPlugin implements Listener, 
 
     private boolean isMainBanned(Database.Owner owner) {
         if (Bukkit.getBanList(org.bukkit.BanList.Type.NAME).isBanned(owner.mainName())) return true;
-        OfflinePlayer main = Bukkit.getOfflinePlayer(owner.id());
-        return Bukkit.getBanList(org.bukkit.BanList.Type.PROFILE).isBanned(main.getPlayerProfile());
+        return false;
     }
 
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
