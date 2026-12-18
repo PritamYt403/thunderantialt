@@ -1,0 +1,26 @@
+# ThunderAntiAlt - Made by PritamGaming
+settings:
+  # Default maximum number of accounts linked to one verified owner.
+  default-account-limit: 1
+
+  # Offline-mode UUIDs are name-derived, not proof of a real person's identity.
+  # Unknown account policy must be paired with a trusted login/authentication plugin.
+  unknown-account-policy: "DENY"
+
+  # IP data is a weak signal only. Never use it as sole proof of identity.
+  ip-risk-signals:
+    enabled: true
+    store-hashed-addresses-only: true
+    auto-link: false
+    auto-ban: false
+
+  # SQLite durability and backup settings.
+  database:
+    file: "data/accounts.db"
+    backup-on-start: true
+    backup-retention: 14
+
+  permissions:
+    admin: "thunderantialt.admin"
+
+  messages-file: "messages.yml"
