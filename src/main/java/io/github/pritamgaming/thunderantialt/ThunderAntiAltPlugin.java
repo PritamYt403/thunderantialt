@@ -2,16 +2,13 @@ package io.github.pritamgaming.thunderantialt;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
-import org.bukkit.OfflinePlayer;
 import org.bukkit.command.*;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerLoginEvent;
-import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
@@ -26,7 +23,6 @@ import java.util.stream.Collectors;
 
 public final class ThunderAntiAltPlugin extends JavaPlugin implements Listener, CommandExecutor, TabCompleter {
     private Database database;
-    private VpnChecker vpnChecker;
     private FileConfiguration messages;
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
 
@@ -36,7 +32,6 @@ public final class ThunderAntiAltPlugin extends JavaPlugin implements Listener, 
         messages = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(new File(getDataFolder(), "messages.yml"));
         try {
             database = new Database(this);
-            vpnChecker = new VpnChecker(this);
             database.open();
             if (getConfig().getBoolean("storage.backup-on-start", true)) database.backup();
         } catch (Exception ex) {
@@ -47,7 +42,7 @@ public final class ThunderAntiAltPlugin extends JavaPlugin implements Listener, 
         Objects.requireNonNull(getCommand("taantialt")).setExecutor(this);
         Objects.requireNonNull(getCommand("taantialt")).setTabCompleter(this);
         getServer().getPluginManager().registerEvents(this, this);
-        getLogger().info("ThunderAntiAlt enabled. Offline-mode identity checks require trusted authentication/admin linking.");
+        getLogger().info("ThunderAntiAlt enabled as a standalone plugin. No external authentication, VPN or proxy plugin is required.");
     }
 
     @Override public void onDisable() {
@@ -69,94 +64,42 @@ public final class ThunderAntiAltPlugin extends JavaPlugin implements Listener, 
         send(sender, "no-permission"); return false;
     }
 
-    @EventHandler(priority = org.bukkit.event.EventPriority.HIGH)
-    public void onAsyncPreLogin(AsyncPlayerPreLoginEvent event) {
-        if (!getConfig().getBoolean("vpn-protection.enabled", true)) return;
-        String ip = event.getAddress() == null ? "" : event.getAddress().getHostAddress();
-        if (ip.isBlank()) return;
-
-        if (getConfig().getStringList("vpn-protection.whitelisted-ips").contains(ip)
-                || getConfig().getStringList("vpn-protection.whitelisted-uuids").contains(event.getUniqueId().toString())) {
-            return;
-        }
-
-        try {
-            VpnChecker.Result result = vpnChecker.check(ip);
-            if (result.blocked()) {
-                event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER,
-                        msg("vpn-blocked").replace("%type%", result.type()));
-            }
-        } catch (Exception ex) {
-            getLogger().warning("VPN reputation lookup failed: " + ex.getMessage());
-            if (getConfig().getString("vpn-protection.fail-mode", "DENY").equalsIgnoreCase("DENY")) {
-                event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, msg("vpn-check-failed"));
-            }
-        }
-    }
-
     @EventHandler
     public void onLogin(PlayerLoginEvent event) {
-        if (!getConfig().getBoolean("authentication.require-bloodmoon-police", true)) return;
-        Plugin auth = Bukkit.getPluginManager().getPlugin("BloodMoonPolice");
-        if (auth == null || !auth.isEnabled()) {
-            event.disallow(PlayerLoginEvent.Result.KICK_OTHER, msg("auth-plugin-required"));
+        try {
+            Database.Account account = database.account(event.getPlayer().getUniqueId());
+            if (account == null) return;
+            Database.Owner owner = database.owner(account.ownerId());
+            if (owner != null && isMainBanned(owner)) {
+                event.disallow(PlayerLoginEvent.Result.KICK_BANNED, msg("linked-main-banned"));
+            }
+        } catch (SQLException ex) {
+            getLogger().severe("Pre-login account check failed: " + ex.getMessage());
+            event.disallow(PlayerLoginEvent.Result.KICK_OTHER, msg("storage-error"));
         }
     }
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
-        UUID uuid = player.getUniqueId();
-        final int[] ticks = {0};
-        Bukkit.getScheduler().runTaskTimer(this, task -> {
-            if (!player.isOnline()) { task.cancel(); return; }
-            ticks[0]++;
-            if (isBloodMoonAuthenticated(uuid)) {
-                task.cancel();
-                try {
-                    Database.Account account = database.registerFirstSeen(uuid, player.getName());
-                    Database.Owner owner = database.owner(account.ownerId());
-                    if (owner == null) {
-                        player.kickPlayer(msg("storage-error"));
-                        return;
-                    }
-                    if (isMainBanned(owner)) {
-                        player.kickPlayer(msg("linked-main-banned"));
-                        return;
-                    }
-                    List<Database.Account> linked = database.accounts(owner.id());
-                    int slot = -1;
-                    for (int i = 0; i < linked.size(); i++) {
-                        if (linked.get(i).uuid().equals(uuid)) { slot = i; break; }
-                    }
-                    if (slot >= owner.limit()) {
-                        player.kickPlayer(msg("limit-reached")
-                                .replace("%limit%", String.valueOf(owner.limit()))
-                                .replace("%count%", String.valueOf(linked.size())));
-                    }
-                } catch (SQLException ex) {
-                    getLogger().severe("Post-auth account check failed: " + ex.getMessage());
-                    player.kickPlayer(msg("storage-error"));
-                }
-                return;
-            }
-            if (ticks[0] >= 60 * 20) {
-                task.cancel();
-                if (player.isOnline()) player.kickPlayer(msg("authentication-timeout"));
-            }
-        }, 1L, 1L);
-    }
-
-    private boolean isBloodMoonAuthenticated(UUID uuid) {
-        Plugin auth = Bukkit.getPluginManager().getPlugin("BloodMoonPolice");
-        if (auth == null || !auth.isEnabled()) return false;
         try {
-            Object manager = auth.getClass().getMethod("getAuthManager").invoke(auth);
-            Object result = manager.getClass().getMethod("isAuthenticated", UUID.class).invoke(manager, uuid);
-            return Boolean.TRUE.equals(result);
-        } catch (ReflectiveOperationException | RuntimeException ex) {
-            getLogger().warning("Could not read BloodMoonPolice authentication state: " + ex.getMessage());
-            return false;
+            Database.Account account = database.registerFirstSeen(player.getUniqueId(), player.getName());
+            Database.Owner owner = database.owner(account.ownerId());
+            if (owner == null) { player.kickPlayer(msg("storage-error")); return; }
+            if (isMainBanned(owner)) { player.kickPlayer(msg("linked-main-banned")); return; }
+            List<Database.Account> linked = database.accounts(owner.id());
+            int slot = -1;
+            for (int i = 0; i < linked.size(); i++) {
+                if (linked.get(i).uuid().equals(player.getUniqueId())) { slot = i; break; }
+            }
+            if (slot >= owner.limit()) {
+                player.kickPlayer(msg("limit-reached")
+                        .replace("%limit%", String.valueOf(owner.limit()))
+                        .replace("%count%", String.valueOf(linked.size())));
+            }
+        } catch (SQLException ex) {
+            getLogger().severe("Account registration/check failed: " + ex.getMessage());
+            player.kickPlayer(msg("storage-error"));
         }
     }
 
