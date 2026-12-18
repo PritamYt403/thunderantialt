@@ -3,6 +3,9 @@
 default-account-limit: 1
 unknown-account-policy: "DENY"
 
+authentication:
+  require-bloodmoon-police: true
+
 # IP matches are never used as sole proof and are not used for automatic linking/bans.
 ip-risk-signals:
   enabled: true
