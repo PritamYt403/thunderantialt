@@ -9,6 +9,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerLoginEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
@@ -66,29 +68,67 @@ public final class ThunderAntiAltPlugin extends JavaPlugin implements Listener, 
 
     @EventHandler
     public void onLogin(PlayerLoginEvent event) {
-        if (event.getResult() != PlayerLoginEvent.Result.ALLOWED) return;
+        if (!getConfig().getBoolean("authentication.require-bloodmoon-police", true)) return;
+        Plugin auth = Bukkit.getPluginManager().getPlugin("BloodMoonPolice");
+        if (auth == null || !auth.isEnabled()) {
+            event.disallow(PlayerLoginEvent.Result.KICK_OTHER, msg("auth-plugin-required"));
+        }
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
+        UUID uuid = player.getUniqueId();
+        final int[] ticks = {0};
+        Bukkit.getScheduler().runTaskTimer(this, task -> {
+            if (!player.isOnline()) { task.cancel(); return; }
+            ticks[0]++;
+            if (isBloodMoonAuthenticated(uuid)) {
+                task.cancel();
+                try {
+                    Database.Account account = database.registerFirstSeen(uuid, player.getName());
+                    Database.Owner owner = database.owner(account.ownerId());
+                    if (owner == null) {
+                        player.kickPlayer(msg("storage-error"));
+                        return;
+                    }
+                    if (isMainBanned(owner)) {
+                        player.kickPlayer(msg("linked-main-banned"));
+                        return;
+                    }
+                    List<Database.Account> linked = database.accounts(owner.id());
+                    int slot = -1;
+                    for (int i = 0; i < linked.size(); i++) {
+                        if (linked.get(i).uuid().equals(uuid)) { slot = i; break; }
+                    }
+                    if (slot >= owner.limit()) {
+                        player.kickPlayer(msg("limit-reached")
+                                .replace("%limit%", String.valueOf(owner.limit()))
+                                .replace("%count%", String.valueOf(linked.size())));
+                    }
+                } catch (SQLException ex) {
+                    getLogger().severe("Post-auth account check failed: " + ex.getMessage());
+                    player.kickPlayer(msg("storage-error"));
+                }
+                return;
+            }
+            if (ticks[0] >= 60 * 20) {
+                task.cancel();
+                if (player.isOnline()) player.kickPlayer(msg("authentication-timeout"));
+            }
+        }, 1L, 1L);
+    }
+
+    private boolean isBloodMoonAuthenticated(UUID uuid) {
+        Plugin auth = Bukkit.getPluginManager().getPlugin("BloodMoonPolice");
+        if (auth == null || !auth.isEnabled()) return false;
         try {
-            Database.Account account = database.registerFirstSeen(player.getUniqueId(), player.getName());
-            Database.Owner owner = database.owner(account.ownerId());
-            if (owner == null) {
-                event.disallow(PlayerLoginEvent.Result.KICK_OTHER, msg("storage-error"));
-                return;
-            }
-            if (isMainBanned(owner)) {
-                event.disallow(PlayerLoginEvent.Result.KICK_BANNED, msg("linked-main-banned"));
-                return;
-            }
-            List<Database.Account> linked = database.accounts(owner.id());
-            int slot = -1;
-            for (int i = 0; i < linked.size(); i++) if (linked.get(i).uuid().equals(player.getUniqueId())) { slot = i; break; }
-            if (slot >= owner.limit()) {
-                event.disallow(PlayerLoginEvent.Result.KICK_OTHER,
-                        msg("limit-reached").replace("%limit%", String.valueOf(owner.limit())).replace("%count%", String.valueOf(linked.size())));
-            }
-        } catch (SQLException ex) {
-            getLogger().severe("Login check failed: " + ex.getMessage());
-            event.disallow(PlayerLoginEvent.Result.KICK_OTHER, msg("storage-error"));
+            Object manager = auth.getClass().getMethod("getAuthManager").invoke(auth);
+            Object result = manager.getClass().getMethod("isAuthenticated", UUID.class).invoke(manager, uuid);
+            return Boolean.TRUE.equals(result);
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            getLogger().warning("Could not read BloodMoonPolice authentication state: " + ex.getMessage());
+            return false;
         }
     }
 
