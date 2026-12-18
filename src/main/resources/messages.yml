@@ -4,6 +4,8 @@ prefix: "&8[&5ThunderAntiAlt&8] &r"
 messages:
   auth-plugin-required: "&cBloodMoonPolice authentication plugin is required to join."
   authentication-timeout: "&cPlease login or register before playing. Reconnect and authenticate."
+  vpn-blocked: "&cVPN / Proxy connections are not allowed on this server. Detection: &f%type%"
+  vpn-check-failed: "&cSecurity verification is temporarily unavailable. Please try again later."
   no-permission: "&cYou do not have permission to use this command."
   usage: "&cUsage: /taantialt <reload|list|limit|link|unlink>"
   usage-list: "&cUsage: /taantialt list <player>"
