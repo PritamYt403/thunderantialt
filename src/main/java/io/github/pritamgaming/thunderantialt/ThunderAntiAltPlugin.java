@@ -54,6 +54,11 @@ public final class ThunderAntiAltPlugin extends JavaPlugin implements Listener, 
         return ChatColor.translateAlternateColorCodes('&', prefix + messages.getString(key, "&cMissing message: " + key));
     }
     private void send(CommandSender sender, String key) { sender.sendMessage(msg(key)); }
+    private void send(CommandSender sender, String key, Map<String, String> replacements) {
+        String value = msg(key);
+        for (Map.Entry<String, String> entry : replacements.entrySet()) value = value.replace(entry.getKey(), entry.getValue());
+        sender.sendMessage(value);
+    }
     private boolean admin(CommandSender sender) {
         if (sender.hasPermission(getConfig().getString("permissions.admin", "thunderantialt.admin"))) return true;
         send(sender, "no-permission"); return false;
@@ -74,10 +79,12 @@ public final class ThunderAntiAltPlugin extends JavaPlugin implements Listener, 
                 event.disallow(PlayerLoginEvent.Result.KICK_BANNED, msg("linked-main-banned"));
                 return;
             }
-            int count = database.accountCount(owner.id());
-            if (count > owner.limit()) {
+            List<Database.Account> linked = database.accounts(owner.id());
+            int slot = -1;
+            for (int i = 0; i < linked.size(); i++) if (linked.get(i).uuid().equals(player.getUniqueId())) { slot = i; break; }
+            if (slot >= owner.limit()) {
                 event.disallow(PlayerLoginEvent.Result.KICK_OTHER,
-                        msg("limit-reached").replace("%limit%", String.valueOf(owner.limit())).replace("%count%", String.valueOf(count)));
+                        msg("limit-reached").replace("%limit%", String.valueOf(owner.limit())).replace("%count%", String.valueOf(linked.size())));
             }
         } catch (SQLException ex) {
             getLogger().severe("Login check failed: " + ex.getMessage());
@@ -123,7 +130,7 @@ public final class ThunderAntiAltPlugin extends JavaPlugin implements Listener, 
                 Database.Owner owner = database.findOwner(args[2]);
                 if (owner == null) { send(sender, "player-not-found"); return true; }
                 database.setLimit(owner.id(), limit);
-                send(sender, "limit-updated".replace("%player%", owner.mainName()).replace("%limit%", String.valueOf(limit)));
+                send(sender, "limit-updated", Map.of("%player%", owner.mainName(), "%limit%", String.valueOf(limit)));
             } catch (NumberFormatException ex) { send(sender, "invalid-number"); }
               catch (SQLException ex) { send(sender, "storage-error"); getLogger().warning(ex.getMessage()); }
             return true;
@@ -136,7 +143,7 @@ public final class ThunderAntiAltPlugin extends JavaPlugin implements Listener, 
                 Database.Owner alt = database.findOwner(args[2]);
                 if (main == null || alt == null) { send(sender, "player-not-found"); return true; }
                 database.link(main.id(), alt.id());
-                send(sender, "linked".replace("%alt%", alt.mainName()).replace("%main%", main.mainName()));
+                send(sender, "linked", Map.of("%alt%", alt.mainName(), "%main%", main.mainName()));
             } catch (SQLException ex) { send(sender, "storage-error"); getLogger().warning(ex.getMessage()); }
             return true;
         }
@@ -147,7 +154,7 @@ public final class ThunderAntiAltPlugin extends JavaPlugin implements Listener, 
                 Database.Owner owner = database.findOwner(args[1]);
                 if (owner == null) { send(sender, "player-not-found"); return true; }
                 database.unlink(owner.id());
-                send(sender, "unlinked".replace("%player%", owner.mainName()));
+                send(sender, "unlinked", Map.of("%player%", owner.mainName()));
             } catch (SQLException ex) { send(sender, "storage-error"); getLogger().warning(ex.getMessage()); }
             return true;
         }
