@@ -2,6 +2,8 @@
 prefix: "&8[&5ThunderAntiAlt&8] &r"
 
 messages:
+  auth-plugin-required: "&cBloodMoonPolice authentication plugin is required to join."
+  authentication-timeout: "&cPlease login or register before playing. Reconnect and authenticate."
   no-permission: "&cYou do not have permission to use this command."
   usage: "&cUsage: /taantialt <reload|list|limit|link|unlink>"
   usage-list: "&cUsage: /taantialt list <player>"
