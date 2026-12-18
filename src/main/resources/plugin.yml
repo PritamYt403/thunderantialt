@@ -1,11 +1,11 @@
 name: ThunderAntiAlt
-version: 1.0.0
+version: 1.1.0
 main: io.github.pritamgaming.thunderantialt.ThunderAntiAltPlugin
 api-version: '26.3'
 author: PritamGaming
 softdepend:
   - BloodMoonPolice
-description: Strict main-account registration and account limits.
+description: Strict account controls with VPN and proxy detection.
 commands:
   taantialt:
     description: ThunderAntiAlt administration command.
