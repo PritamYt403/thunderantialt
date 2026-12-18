@@ -1,32 +1,6 @@
 # ThunderAntiAlt - Made by PritamGaming
-# Offline-mode usernames cannot prove real-world identity. Use admin-approved linking.
+# Standalone mode: no external authentication, VPN or proxy plugin required.
 default-account-limit: 1
-unknown-account-policy: "DENY"
-
-authentication:
-  require-bloodmoon-police: true
-
-# Uses ProxyCheck.io reputation API. Player IP addresses are sent to this provider for lookup.
-# Add trusted exact IPs or UUIDs below to prevent false positives for known players.
-vpn-protection:
-  enabled: true
-  endpoint: "https://proxycheck.io/v2/"
-  api-key: ""
-  connect-timeout-ms: 4000
-  read-timeout-ms: 5000
-  cache-minutes: 30
-  # DENY is strict: if the provider is unreachable, login is denied.
-  # Change to ALLOW if you prefer server availability over strict enforcement.
-  fail-mode: "DENY"
-  whitelisted-ips: []
-  whitelisted-uuids: []
-
-# IP matches are never used as sole proof for alt linking or automatic bans.
-ip-risk-signals:
-  enabled: true
-  store-hashed-addresses-only: true
-  auto-link: false
-  auto-ban: false
 
 storage:
   file: "data/accounts.db"
