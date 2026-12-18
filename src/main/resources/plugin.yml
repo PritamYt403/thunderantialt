@@ -8,7 +8,6 @@ commands:
   taantialt:
     description: ThunderAntiAlt administration command.
     usage: /taantialt <reload|list|limit|link>
-    permission: thunderantialt.admin
 permissions:
   thunderantialt.admin:
     description: Allows full ThunderAntiAlt administration.
