@@ -1,0 +1,22 @@
+# ThunderAntiAlt - Made by PritamGaming
+prefix: "&8[&5ThunderAntiAlt&8] &r"
+
+messages:
+  no-permission: "&cYou do not have permission to use this command."
+  player-only: "&cThis command can only be used by a player."
+  usage: "&cUsage: /taantialt <reload|list|limit|link>"
+  reloaded: "&aConfiguration and messages reloaded."
+  player-not-found: "&cPlayer not found: &f{player}"
+  unknown-account: "&cThis account is not registered. Please contact an administrator."
+  account-not-linked: "&cThis account is not approved for your main account."
+  account-limit-reached: "&cYour linked account limit has been reached."
+  account-banned: "&cYour main account is banned from this server."
+  list-header: "&dAccount information for &f{player}&d:"
+  list-main: "&7Main account: &f{main}"
+  list-first-join: "&7First join: &f{date}"
+  list-count: "&7Linked accounts: &f{count}&7/&f{limit}"
+  list-account: "&8- &f{name}"
+  limit-updated: "&aAccount limit for &f{player} &ais now &f{limit}&a."
+  linked: "&aLinked &f{alt} &ato main account &f{main}&a."
+  invalid-number: "&cLimit must be a positive whole number."
+  offline-warning: "&eOffline mode cannot prove that two usernames belong to the same person. IP matches are not identity proof."
