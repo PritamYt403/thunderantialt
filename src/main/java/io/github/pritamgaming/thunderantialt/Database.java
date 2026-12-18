@@ -132,7 +132,7 @@ final class Database {
         Files.copy(new File(plugin.getDataFolder(), "data/accounts.db").toPath(), new File(folder, "accounts-" + stamp + ".db").toPath(), StandardCopyOption.REPLACE_EXISTING);
         int keep = Math.max(1, plugin.getConfig().getInt("storage.backup-retention", 14));
         List<Path> backups;
-        try (var stream = Files.list(folder.toPath())) { backups = stream.filter(p -> p.getFileName().toString().endsWith(".db")).sorted(Comparator.comparing(p -> p.getFileName().toString()).reversed()).toList(); }
+        try (var stream = Files.list(folder.toPath())) { backups = stream.filter(p -> p.getFileName().toString().endsWith(".db")).sorted(Comparator.comparing((Path p) -> p.getFileName().toString()).reversed()).toList(); }
         for (int i = keep; i < backups.size(); i++) Files.deleteIfExists(backups.get(i));
     }
 
