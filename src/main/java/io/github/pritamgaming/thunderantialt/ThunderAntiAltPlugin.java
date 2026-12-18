@@ -9,6 +9,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerLoginEvent;
+import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -25,6 +26,7 @@ import java.util.stream.Collectors;
 
 public final class ThunderAntiAltPlugin extends JavaPlugin implements Listener, CommandExecutor, TabCompleter {
     private Database database;
+    private VpnChecker vpnChecker;
     private FileConfiguration messages;
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
 
@@ -34,6 +36,7 @@ public final class ThunderAntiAltPlugin extends JavaPlugin implements Listener, 
         messages = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(new File(getDataFolder(), "messages.yml"));
         try {
             database = new Database(this);
+            vpnChecker = new VpnChecker(this);
             database.open();
             if (getConfig().getBoolean("storage.backup-on-start", true)) database.backup();
         } catch (Exception ex) {
@@ -64,6 +67,31 @@ public final class ThunderAntiAltPlugin extends JavaPlugin implements Listener, 
     private boolean admin(CommandSender sender) {
         if (sender.hasPermission(getConfig().getString("permissions.admin", "thunderantialt.admin"))) return true;
         send(sender, "no-permission"); return false;
+    }
+
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGH)
+    public void onAsyncPreLogin(AsyncPlayerPreLoginEvent event) {
+        if (!getConfig().getBoolean("vpn-protection.enabled", true)) return;
+        String ip = event.getAddress() == null ? "" : event.getAddress().getHostAddress();
+        if (ip.isBlank()) return;
+
+        if (getConfig().getStringList("vpn-protection.whitelisted-ips").contains(ip)
+                || getConfig().getStringList("vpn-protection.whitelisted-uuids").contains(event.getUniqueId().toString())) {
+            return;
+        }
+
+        try {
+            VpnChecker.Result result = vpnChecker.check(ip);
+            if (result.blocked()) {
+                event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER,
+                        msg("vpn-blocked").replace("%type%", result.type()));
+            }
+        } catch (Exception ex) {
+            getLogger().warning("VPN reputation lookup failed: " + ex.getMessage());
+            if (getConfig().getString("vpn-protection.fail-mode", "DENY").equalsIgnoreCase("DENY")) {
+                event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, msg("vpn-check-failed"));
+            }
+        }
     }
 
     @EventHandler
