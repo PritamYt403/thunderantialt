@@ -1,0 +1,15 @@
+name: ThunderAntiAlt
+version: 1.0.0
+main: io.github.pritamgaming.thunderantialt.ThunderAntiAltPlugin
+api-version: '26.3'
+author: PritamGaming
+description: Strict main-account registration and account limits.
+commands:
+  taantialt:
+    description: ThunderAntiAlt administration command.
+    usage: /taantialt <reload|list|limit|link>
+    permission: thunderantialt.admin
+permissions:
+  thunderantialt.admin:
+    description: Allows full ThunderAntiAlt administration.
+    default: op
