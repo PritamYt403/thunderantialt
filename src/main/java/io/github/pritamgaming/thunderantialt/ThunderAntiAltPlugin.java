@@ -51,7 +51,7 @@ public final class ThunderAntiAltPlugin extends JavaPlugin implements Listener, 
 
     private String msg(String key) {
         String prefix = messages.getString("prefix", "&8[&5ThunderAntiAlt&8] &r");
-        return ChatColor.translateAlternateColorCodes('&', prefix + messages.getString(key, "&cMissing message: " + key));
+        return ChatColor.translateAlternateColorCodes('&', prefix + messages.getString("messages." + key, "&cMissing message: " + key));
     }
     private void send(CommandSender sender, String key) { sender.sendMessage(msg(key)); }
     private void send(CommandSender sender, String key, Map<String, String> replacements) {
