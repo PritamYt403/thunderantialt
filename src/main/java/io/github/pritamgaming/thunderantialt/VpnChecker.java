@@ -17,7 +17,7 @@ final class VpnChecker {
     record Result(boolean blocked, boolean checked, String type) {}
     private record Cached(Result result, long expiresAt) {}
 
-    private static final Pattern PROXY_YES = Pattern.compile("\\\"proxy\\\"\\\\s*:\\\\s*\\\"yes\\\"", Pattern.CASE_INSENSITIVE);
+    private static final Pattern PROXY_YES = Pattern.compile("\\"proxy\\"\\s*:\\s*\\"yes\\"", Pattern.CASE_INSENSITIVE);
     private static final Pattern TYPE = Pattern.compile("\\\"type\\\"\\\\s*:\\\\s*\\\"([^\\\"]+)\\\"", Pattern.CASE_INSENSITIVE);
     private static final Pattern STATUS_OK = Pattern.compile("\\\"status\\\"\\\\s*:\\\\s*\\\"ok\\\"", Pattern.CASE_INSENSITIVE);
 
